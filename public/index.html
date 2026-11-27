@@ -145,12 +145,13 @@ const TRUSS_X = [-5.4, -4.2, 4.2, 5.4], TRUSS_Z =0.8;       // 4 towers at the b
 const SCREEN = { w: 6.0, h: 3.4, bottom: STAGE_H + 1.3 };
 const LOW_MOVER_X = [-1.8, 1.8];                                // under the screen, on the truss line
 const FLOOR_PAR_X = [-3.0, -0.6, 0.6, 3.0];                     // floor PARs, same row as floor movers, interleaved: P M P P M P
-const FLOOR_PAR_Z = TRUSS_Z;
+const FLOOR_Z = 0.35, FLOOR_PAR_Z = FLOOR_Z;                  // floor PAR / mover row: midway between the screen (z 0.05) and the red back-zone line at centre (z 0.65)
 const BOOM = [{ x: -8.2, z: 3.0 }, { x: 8.2, z: 3.0 }];         // face-light booms: 1 each side, 1 light each
-const MONITORS = [-3.0, 3.0], MONITOR_Z = 4.7;                  // downstage wedge monitors (in the front reserve, outside the performance area)
+const MONITORS = [(TRUSS_X[0] + TRUSS_X[1]) / 2, (TRUSS_X[2] + TRUSS_X[3]) / 2], MONITOR_Z = 4.55;   // downstage wedge monitors, x aligned midway between T1-T2 and T3-T4, at the front edge of the performance area
 const frontZ = x => 4.5 + 0.5 * Math.sqrt(Math.max(0, 1 - (x / 6) * (x / 6)));   // curved stage front (5m centre, 4.5m at the sides)
 // Main performance area: straight rectangle 12m x 3.5m, just in front of the back fixture row (z 0.8)
 const PERF = { back: 1.0, front: 4.5 };
+const monYaw = x => Math.atan2(-x, -((PERF.back + PERF.front) / 2 - MONITOR_Z));   // yaw so each wedge faces the stage centre (rotation of its -z face direction)
 
 const TN = ['T1（左外）', 'T2（左內）', 'T3（右內）', 'T4（右外）'];
 const fixtures = [];
@@ -161,10 +162,10 @@ const moverSpots = [
   { x: TRUSS_X[2], top: true, t: 2 }, { x: TRUSS_X[3], top: true, t: 3 }
 ];
 moverSpots.forEach((m, i) => fixtures.push({
-  id: 'MH' + (i + 1), type: 'mover', x: m.x, z: TRUSS_Z,
+  id: 'MH' + (i + 1), type: 'mover', x: m.x, z: m.top ? TRUSS_Z : FLOOR_Z,
   y: m.top ? STAGE_H + TRUSS_H + 0.32 : STAGE_H + 0.2,
   base: m.top ? { pan: m.x * -0.05, tilt: -0.45 } : { pan: m.x * -0.12, tilt: -1.1 }, half: 0.06,
-  top: m.top, pos: m.top ? TN[m.t] + ' 頂部' : '投影幕下方地面（與 truss 對齊）', note: '空中光束 / 往下打台面（最低至主表演區前緣）'
+  top: m.top, pos: m.top ? TN[m.t] + ' 頂部' : '投影幕下方地面（紅線與投影幕之間）', note: '空中光束 / 往下打台面（最低至主表演區前緣）'
 }));
 // 2. 面光燈：audience row 3, far left & far right, on stands — 2 heads per side
 const AUD_ROW3_Z = 7.6 + 2 * 0.95, AUD_ROW3_Y = 2 * 0.12;     // matches the 3D audience risers
@@ -247,7 +248,6 @@ function buildPlan() {
   s += `<polygon points="${P(perfTop.concat([[V.perfHW, V.perfFront], [-V.perfHW, V.perfFront]]))}" fill="rgba(31,79,209,0.06)" stroke="none"/>`;
   s += `<polyline points="${P([[-V.perfHW, V.backSide], [-V.perfHW, V.perfFront], [V.perfHW, V.perfFront], [V.perfHW, V.backSide]])}" fill="none" stroke="#1f4fd1" stroke-width="2.6"/>`;
   s += `<polyline points="${P([[-V.hw, V.backSide], [-V.stepHW, V.backSide], [-V.stepHW, V.backMid], [V.stepHW, V.backMid], [V.stepHW, V.backSide], [V.hw, V.backSide]])}" fill="none" stroke="#c62828" stroke-width="3"/>`;
-  s += `<line x1="${X(0)}" y1="${Y(0)}" x2="${X(0)}" y2="${Y(V.backMid)}" stroke="#222" stroke-width="1"/>`;
   s += T(X(-3.4), Y(2.75), '主表演區', { fs: 20, w: 700, c: '#1a3fa8' });
   s += T(X(-3.4), Y(2.75) + 20, '1260 × 350 cm', { fs: 14, w: 700, c: '#1a3fa8' });
   s += T(X(1.7), Y(4.85), '前方保留區', { fs: 11, c: '#8a5a00' });
@@ -283,19 +283,20 @@ function buildPlan() {
   // lower movers (aligned with truss line)
   fixtures.filter(f => f.type === 'mover' && !f.top).forEach(f => {
     s += msq(X(f.x), Y(f.z), 20);
-    s += T(X(f.x), Y(f.z) + 24, f.id, { fs: 11, w: 700, c: '#4a2c8a' });
+    s += T(X(f.x), Y(f.z) + 29, f.id, { fs: 11, w: 700, c: '#4a2c8a' });
   });
   // (floor washers removed — washers now live on the truss bodies)
   // floor PARs
   fixtures.filter(f => f.type === 'wash' && !f.onTruss).forEach(f => {
     s += circ(X(f.x), Y(f.z), '#ec407a');
-    s += T(X(f.x), Y(f.z) + 22, f.id, { fs: 10, w: 700, c: '#a33a12' });
+    s += T(X(f.x) + (Math.abs(f.x) > 2.5 ? (f.x < 0 ? 15 : -15) : 0), Y(f.z) + 27, f.id, { fs: 10, w: 700, c: '#a33a12' });   // 靠紅線轉折處的標籤往內挪，避免壓線
   });
   // monitors
   MONITORS.forEach(x => {
-    const px = X(x), pz = Y(MONITOR_Z);
-    s += `<polygon points="${px - 16},${pz - 8} ${px + 16},${pz - 8} ${px + 11},${pz + 9} ${px - 11},${pz + 9}" fill="#424242" stroke="#111" stroke-width="1.3"/>`;
-    s += T(px, pz - 14, '監聽喇叭', { fs: 12, w: 700, c: '#222' });
+    const px = X(x), pz = Y(MONITOR_Z), th = monYaw(x), ux = Math.sin(th), uz = -Math.cos(th);
+    s += `<g transform="rotate(${th * 180 / Math.PI} ${px} ${pz})"><polygon points="${px - 16},${pz - 8} ${px + 16},${pz - 8} ${px + 11},${pz + 9} ${px - 11},${pz + 9}" fill="#424242" stroke="#111" stroke-width="1.3"/></g>`;
+    s += `<line x1="${px + ux * 24}" y1="${pz + uz * 24}" x2="${px + ux * 58}" y2="${pz + uz * 58}" stroke="#555" stroke-width="1.8" marker-end="url(#a555555)"/>`;   // 朝向舞台中心
+    s += `<text x="${px}" y="${pz + 34}" font-size="12" font-weight="700" fill="#222" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">監聽喇叭</text>`;
   });
   // booms
   BOOM.forEach((b, bi) => {
@@ -343,7 +344,7 @@ function buildPlan() {
 
     // (1) 與尺寸圖相同的主舞台標註
     ar(X(-6.9), Y(0) + 1, X(-6.9), Y(V.backSide) - 1, RED, 2);   lab(X(-6.9) + 6, Y(0.55) + 5, '100', RED);
-    ar(X(-2.4), Y(0) + 1, X(-2.4), Y(V.backMid) - 1, RED, 2);    lab(X(-2.4) + 6, Y(0.33) + 5, '65', RED);
+    ar(X(0), Y(0) + 1, X(0), Y(V.backMid) - 1, RED, 2);    lab(X(0) + 6, Y(0.33) + 4, '65', RED, 11);
     const yc = [-V.perfHW, -V.stepHW, 0, V.stepHW, V.perfHW], YC = Y(1.75);
     [-V.stepHW, V.stepHW].forEach(x => ref(X(x), Y(V.backSide), X(x), YC + 6));
     for (let i = 0; i < 4; i++) hd(X(yc[i]), X(yc[i + 1]), YC, YEL, cm(yc[i + 1] - yc[i]), { fs: 13, sw: 1.8 });
@@ -359,7 +360,7 @@ function buildPlan() {
     const xs = [-V.perfHW, TRUSS_X[0], TRUSS_X[1], FLOOR_PAR_X[0], LOW_MOVER_X[0], FLOOR_PAR_X[1], FLOOR_PAR_X[2], LOW_MOVER_X[1], FLOOR_PAR_X[3], TRUSS_X[2], TRUSS_X[3], V.perfHW]
       .sort((a, b) => a - b).filter((v, i, a) => i === 0 || v !== a[i - 1]);
     const CY = Y(2.2);
-    xs.forEach(x => ref(X(x), Y(TRUSS_Z) + 20, X(x), CY + 6));
+    xs.forEach(x => ref(X(x), TRUSS_X.includes(x) ? Y(TRUSS_Z) + 20 : Y(V.backMid) + 16, X(x), CY + 6));
     for (let i = 0; i < xs.length - 1; i++) hd(X(xs[i]), X(xs[i + 1]), CY, GR, cm(xs[i + 1] - xs[i]), { sw: 1.3, fs: 10 });
     s += T(X(-1.5), CY + 15, '↑ 器材水平間距', { fs: 10, c: GR, w: 700 });
 
@@ -387,7 +388,7 @@ function buildPlan() {
       s += T(X(b.x), Y(b.z) + 60, '距中線 ' + cm(Math.abs(b.x)), { fs: 10, c: '#555' });
       s += T(X(b.x), Y(b.z) + 73, '距後牆 ' + cm(b.z), { fs: 10, c: '#555' });
     });
-    MONITORS.forEach(x => s += T(X(x) + 22, Y(MONITOR_Z) + 4, '距中線 ' + cm(Math.abs(x)), { fs: 10, c: '#555', a: 'start' }));
+    MONITORS.forEach(x => s += `<text x="${X(x)}" y="${Y(MONITOR_Z) + 47}" font-size="10" font-weight="400" fill="#555" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">距中線 ${cm(Math.abs(x))}</text>`);
     FACE_STAND_X.forEach(sx => s += T(X(sx), Y(AUD_ROW3_Z) + 62, '距中線 ' + cm(Math.abs(sx)), { fs: 10, c: '#555' }));
 
     // (6) 高度 / 尺寸表（立面資料，平面圖無法直接畫出）
@@ -504,6 +505,22 @@ function prismX(x0, x1, prof, col) {
     quad([[x0, p[1], p[0]], [x1, p[1], p[0]], [x1, q[1], q[0]], [x0, q[1], q[0]]], norm(n), i === 2 ? '#2f2f2f' : col);
   });
 }
+// Same wedge, rotated about the vertical axis through (cx, cz) so its slanted face looks toward the stage centre
+function prismYaw(cx, cz, yaw, hw, prof, col) {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const W = (lx, p) => [cx + lx * c - (p[0] - cz) * s, p[1], cz + lx * s + (p[0] - cz) * c];
+  const cen = [cx, STAGE_H + 0.15, cz];
+  const face = (pts, col2) => {
+    const a = [pts[1][0] - pts[0][0], pts[1][1] - pts[0][1], pts[1][2] - pts[0][2]], b = [pts[2][0] - pts[0][0], pts[2][1] - pts[0][1], pts[2][2] - pts[0][2]];
+    let n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const m = centre(pts);
+    if (n[0] * (m[0] - cen[0]) + n[1] * (m[1] - cen[1]) + n[2] * (m[2] - cen[2]) < 0) n = mul(n, -1);
+    quad(pts, norm(n), col2);
+  };
+  face(prof.map(p => W(-hw, p)), col);
+  face(prof.map(p => W(hw, p)), col);
+  prof.forEach((p, i) => { const q = prof[(i + 1) % prof.length]; face([W(-hw, p), W(hw, p), W(hw, q), W(-hw, q)], i === 2 ? '#2f2f2f' : col); });
+}
 
 // ---- Room ----
 LAYER = -1;
@@ -583,7 +600,7 @@ BOOM.forEach(b => {
   [STAGE_H + 2.0].forEach(y => line([b.x, y, b.z], [b.x + (b.x < 0 ? 0.35 : -0.35), y, b.z], '#a0a0a0', 1.8));
 });
 // ---- Wedge monitors ----
-MONITORS.forEach(x => prismX(x - 0.32, x + 0.32,
+MONITORS.forEach(x => prismYaw(x, MONITOR_Z, monYaw(x), 0.32,
   [[MONITOR_Z - 0.18, STAGE_H], [MONITOR_Z + 0.18, STAGE_H], [MONITOR_Z + 0.18, STAGE_H + 0.36], [MONITOR_Z - 0.18, STAGE_H + 0.12]], '#3a3a3a'));
 // ---- Audience-row-3 face-light stands (tripod + T-bar) ----
 FACE_STAND_X.forEach(x => {
