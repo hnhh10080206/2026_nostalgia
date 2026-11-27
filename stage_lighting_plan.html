@@ -147,7 +147,7 @@ const SCREEN = { w: 6.0, h: 3.4, bottom: STAGE_H + 1.3 };
 const LOW_MOVER_X = [-1.8, 1.8];                                // under the screen, on the truss line
 const FLOOR_PAR_X = [-3.0, -0.6, 0.6, 3.0];                     // floor PARs, same row as floor movers, interleaved: P M P P M P
 const FLOOR_Z = 0.35, FLOOR_PAR_Z = FLOOR_Z;                  // floor PAR / mover row: midway between the screen (z 0.05) and the red back-zone line at centre (z 0.65)
-const BOOM = [{ x: -8.2, z: 3.0 }, { x: 8.2, z: 3.0 }];         // face-light booms: 1 each side, 1 light each
+const BOOM = [{ x: -6.9, z: 3.7 }, { x: 6.9, z: 3.7 }];         // face-light booms ON the stage: centre of each 120 side band (x 630~750), near the front where the stairs come up
 const MONITORS = [(TRUSS_X[0] + TRUSS_X[1]) / 2, (TRUSS_X[2] + TRUSS_X[3]) / 2];   // downstage wedge monitors: x midway between T1-T2 and T3-T4, set along the stage-front arc (see monPose)
 const frontZ = x => Math.abs(x) <= STAGE_ARC.rx ? arcZ(x) : STAGE_ARC.cz;   // stage front edge (venue drawing): 415 at the sides, arc to 538 at centre
 // Main performance area: straight rectangle 12m x 3.5m, just in front of the back fixture row (z 0.8)
@@ -198,7 +198,7 @@ FACE_STAND_X.forEach((sx, si) => [-0.25, 0.25].forEach((off, k) => {
 BOOM.forEach((b, bi) => fixtures.push({
   id: 'FL' + (5 + bi), type: 'boom', x: b.x + (b.x < 0 ? 0.3 : -0.3), y: STAGE_H + 2.0, z: b.z,
   aim: [b.x < 0 ? 1.5 : -1.5, STAGE_H + 1.5, 3.4], half: 0.17,
-  pos: (b.x < 0 ? '舞台左側' : '舞台右側') + ' 面光 BOOM', note: '表演區側面 / 交叉面光'
+  pos: (b.x < 0 ? '舞台左側' : '舞台右側') + '側區台上（階梯上來處）面光 BOOM', note: '表演區側面 / 交叉面光'
 }));
 // 4. 染色燈：1 at mid height on each truss + 4 on the floor aligned with each truss
 TRUSS_X.forEach((x, i) => fixtures.push({
@@ -320,8 +320,9 @@ function buildPlan() {
     const px = X(b.x), pz = Y(b.z), d = b.x < 0 ? 16 : -16;
     s += `<circle cx="${px}" cy="${pz}" r="7" fill="#9e9e9e" stroke="#555" stroke-width="1.5"/>`;
     s += tri(px + d, pz, '#ffb74d');
-    s += T(px, pz + 30, '面光 BOOM', { fs: 13, w: 700, c: '#555' });
-    s += T(px, pz + 46, 'FL' + (5 + bi), { fs: 11, c: '#7a5a00', w: 700 });
+    const lx = b.x < 0 ? X(-STAGE_HW) - 8 : X(STAGE_HW) + 8, la = b.x < 0 ? 'end' : 'start';   // labels just outside the stage edge
+    s += T(lx, pz - 4, '面光 BOOM', { fs: 13, w: 700, c: '#555', a: la });
+    s += T(lx, pz + 11, 'FL' + (5 + bi), { fs: 11, c: '#7a5a00', w: 700, a: la });
   });
   // audience (rows drawn so row 3 can be identified)
   s += `<rect x="${X(-7)}" y="${Y(7)}" width="${14 * S}" height="${5.2 * S}" fill="#bfe3b0" stroke="#8cc27a"/>`;
@@ -364,12 +365,12 @@ function buildPlan() {
     const yc = [-V.perfHW, -V.stepHW, 0, V.stepHW, V.perfHW], YC = Y(1.75);
     [-V.stepHW, V.stepHW].forEach(x => ref(X(x), Y(V.backSide), X(x), YC + 6));
     for (let i = 0; i < 4; i++) hd(X(yc[i]), X(yc[i + 1]), YC, YEL, cm(yc[i + 1] - yc[i]), { fs: 13, sw: 1.8 });
-    hd(X(-V.hw), X(-V.perfHW), Y(3.5), GRN, '120', { fs: 12, sw: 1.8 });
-    hd(X(V.perfHW), X(V.hw), Y(3.5), GRN, '120', { fs: 12, sw: 1.8 });
+    hd(X(-V.hw), X(-V.perfHW), Y(2.9), GRN, '120', { fs: 12, sw: 1.8 });
+    hd(X(V.perfHW), X(V.hw), Y(2.9), GRN, '120', { fs: 12, sw: 1.8 });
     hd(X(-V.perfHW), X(0), Y(4.0), GRN, '630', { fs: 14, sw: 1.8 });
     hd(X(0), X(V.perfHW), Y(4.0), GRN, '630', { fs: 14, sw: 1.8 });
     ar(X(0.3), Y(V.backSide) + 1, X(0.3), Y(V.perfFront) - 1, BLU, 2);  lab(X(0.3) + 8, Y(2.75) + 6, '350', BLU, 18);
-    ar(X(6.6), Y(V.backSide) + 1, X(6.6), Y(V.sideD) - 1, ORG, 2);      lab(X(6.6) + 6, Y(2.4), '315', ORG);
+    ar(X(7.25), Y(V.backSide) + 1, X(7.25), Y(V.sideD) - 1, ORG, 2);    s += T(X(7.25) - 5, Y(2.2), '315', { c: ORG, fs: 14, w: 700, a: 'end' });
     ar(X(0.3), Y(V.perfFront) + 1, X(0.3), Y(V.apex) - 1, PUR, 2);      lab(X(0.3) + 8, Y(4.95) + 5, '88', PUR);
 
     // (2) 器材水平間距鏈（相對於主表演區左右邊界 ±630）
@@ -393,8 +394,9 @@ function buildPlan() {
 
     // (5) 器材位置標註
     BOOM.forEach(b => {
-      s += T(X(b.x), Y(b.z) + 60, '距中線 ' + cm(Math.abs(b.x)), { fs: 10, c: '#555' });
-      s += T(X(b.x), Y(b.z) + 73, '距後牆 ' + cm(b.z), { fs: 10, c: '#555' });
+      const lx = b.x < 0 ? X(-STAGE_HW) - 8 : X(STAGE_HW) + 8, la = b.x < 0 ? 'end' : 'start';
+      s += T(lx, Y(b.z) + 25, '距中線 ' + cm(Math.abs(b.x)), { fs: 10, c: '#555', a: la });
+      s += T(lx, Y(b.z) + 38, '距後牆 ' + cm(b.z), { fs: 10, c: '#555', a: la });
     });
     MONITORS.forEach(x => s += `<text x="${X(x)}" y="${Y(monPose(x).z) + 47}" font-size="10" font-weight="400" fill="#555" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">距中線 ${cm(Math.abs(x))}</text>`);
 
@@ -591,8 +593,8 @@ TRUSS_X.forEach(x => {
 });
 // ---- Face-light booms ----
 BOOM.forEach(b => {
-  box(b.x, 0.03, b.z, 0.7, 0.06, 0.7, '#3a3a3a');
-  line([b.x, 0.06, b.z], [b.x, STAGE_H + 2.6, b.z], '#a0a0a0', 2.4);
+  box(b.x, STAGE_H + 0.03, b.z, 0.7, 0.06, 0.7, '#3a3a3a');          // base plate on the stage deck
+  line([b.x, STAGE_H + 0.06, b.z], [b.x, STAGE_H + 2.6, b.z], '#a0a0a0', 2.4);
   [STAGE_H + 2.0].forEach(y => line([b.x, y, b.z], [b.x + (b.x < 0 ? 0.35 : -0.35), y, b.z], '#a0a0a0', 1.8));
 });
 // ---- Wedge monitors ----
@@ -869,7 +871,7 @@ function render(time) {
   });
   g.restore();
   g.fillStyle = '#888'; g.font = '12px sans-serif';
-  g.fillText('舞台 15m × 5.38m（台前弧形，依場地尺寸圖）｜ Truss ×4 高 3.5m ｜ 投影幕 6m × 3.4m ｜ 面光 BOOM 在舞台左右', 14, H - 14);
+  g.fillText('舞台 15m × 5.38m（台前弧形，依場地尺寸圖）｜ Truss ×4 高 3.5m ｜ 投影幕 6m × 3.4m ｜ 面光 BOOM 在舞台左右側區台上', 14, H - 14);
 }
 
 // interaction
