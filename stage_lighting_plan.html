@@ -224,7 +224,7 @@ function buildPlan() {
   const X = x => OX + (x + 8.8) * S, Y = z => OY + z * S;
   let s = '';
   const T = (x, y, txt, o = {}) => `<text x="${x}" y="${y}" font-size="${o.fs || 15}" fill="${o.c || '#333'}" text-anchor="${o.a || 'middle'}" font-weight="${o.w || 400}">${txt}</text>`;
-  const colors = ['#1f6fd1', '#e53935', '#2e9e44', '#26c6aa'];
+  const colors = ['#1f6fd1', '#e53935', '#2e9e44', '#26c6aa', '#37474f', '#555555', '#b8960a', '#ef6c00', '#7b1fa2', '#c62828'];
   const dim = (x1, y1, x2, y2, c, label, lx, ly, a) => {
     s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="2.5" marker-start="url(#a${c.substr(1)})" marker-end="url(#a${c.substr(1)})"/>`;
     s += T(lx, ly, label, { c, fs: 16, w: 700, a: a || 'middle' });
@@ -235,32 +235,28 @@ function buildPlan() {
 
   s += '<defs>' + colors.map(c => `<marker id="a${c.substr(1)}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${c}"/></marker>`).join('') + '</defs>';
   s += `<rect width="1380" height="820" fill="#fff"/>`;
-  s += T(480, 36, '舞台燈光平面配置圖（俯視）', { fs: 22, w:700, c: '#111' });
+  s += T(480, 36, '舞台燈光平面配置圖（俯視，單位 cm）', { fs: 22, w:700, c: '#111' });
 
-  // side wings + stairs
-  [-7.5, 6].forEach(x => {
-    s += `<rect x="${X(x)}" y="${Y(0)}" width="${1.5 * S}" height="${3.5 * S}" fill="#f6c94e" stroke="#c9a030"/>`;
-    s += `<rect x="${X(x) + 4}" y="${Y(3.5)}" width="${1.5 * S - 8}" height="${1.2 * S}" fill="#b7d3ee" stroke="#7aa6cc"/>`;
-    for (let i = 1; i < 3; i++) s += `<line x1="${X(x) + 4}" x2="${X(x) + 1.5 * S - 4}" y1="${Y(3.5 + i * 0.4)}" y2="${Y(3.5 + i * 0.4)}" stroke="#7aa6cc"/>`;
-    s += T(X(x) + 0.75 * S, Y(4.25), '階梯', { fs: 15, w: 700 });
-  });
-  // main stage with curved front (5m at centre, 4.5m at the sides)
-  s += `<path d="M ${X(-6)} ${Y(0)} L ${X(6)} ${Y(0)} L ${X(6)} ${Y(4.5)} A ${6 * S} ${0.5 * S} 0 0 1 ${X(-6)} ${Y(4.5)} Z" fill="#f8d36a" stroke="#c9a030" stroke-width="1.5"/>`;
-  // performance area (red dashed): straight rectangle 12m x 3.5m
-  {
-    s += `<rect x="${X(-6)}" y="${Y(PERF.back)}" width="${12 * S}" height="${(PERF.front - PERF.back) * S}" fill="rgba(229,57,53,0.07)" stroke="#e53935" stroke-dasharray="9 6" stroke-width="2.6"/>`;
-    s += T(X(-3.4), Y(2.75), '主表演區', { fs: 20, w: 700, c: '#c62828' });
-    s += T(X(-3.4), Y(2.75) + 20, '約 12m × 3.5m', { fs: 14, w: 700, c: '#c62828' });
-    // zone labels
-    s += T(X(-6) + 6, Y(PERF.back) - 4, '▲ 後方燈具區（約 1m）', { fs: 11, c: '#8a5a00', a: 'start' });
-    s += T(X(0), Y(4.8), '前方保留區', { fs: 11, c: '#8a5a00' });
-    // (inner red dimension lines removed — the area is labelled by text only)
-    // overall stage depth 5m — drawn beside the stage (left side), not red
+  // ---- 舞台外形：依「主舞台俯視尺寸圖」（單位 cm）重畫；z 為距舞台後緣的距離 ----
+  // 全寬 1500；紅線＝後方燈具區界線（兩側 100、中央 305×2 段為 65）；藍框＝主表演區 1260×350；
+  // 兩側深 415（100+315）；中央弧形前緣再突出到 538（350+88）。燈具座標不變（藍框 100~450 即原 PERF 範圍）。
+  const V = { hw: 7.5, perfHW: 6.3, backSide: 1.0, backMid: 0.65, stepHW: 3.05, sideD: 4.15, perfFront: 4.5, apex: 5.38, arcHW: 6.55 };
+  const P = pts => pts.map(p => `${X(p[0])},${Y(p[1])}`).join(' ');
+  s += `<path d="M ${X(-V.hw)} ${Y(0)} L ${X(V.hw)} ${Y(0)} L ${X(V.hw)} ${Y(V.sideD)} L ${X(V.arcHW)} ${Y(V.sideD)} A ${V.arcHW * S} ${(V.apex - V.sideD) * S} 0 0 1 ${X(-V.arcHW)} ${Y(V.sideD)} L ${X(-V.hw)} ${Y(V.sideD)} Z" fill="#f8d36a" stroke="#222" stroke-width="2.5"/>`;
+  const perfTop = [[-V.perfHW, V.backSide], [-V.stepHW, V.backSide], [-V.stepHW, V.backMid], [V.stepHW, V.backMid], [V.stepHW, V.backSide], [V.perfHW, V.backSide]];
+  s += `<polygon points="${P(perfTop.concat([[V.perfHW, V.perfFront], [-V.perfHW, V.perfFront]]))}" fill="rgba(31,79,209,0.06)" stroke="none"/>`;
+  s += `<polyline points="${P([[-V.perfHW, V.backSide], [-V.perfHW, V.perfFront], [V.perfHW, V.perfFront], [V.perfHW, V.backSide]])}" fill="none" stroke="#1f4fd1" stroke-width="2.6"/>`;
+  s += `<polyline points="${P([[-V.hw, V.backSide], [-V.stepHW, V.backSide], [-V.stepHW, V.backMid], [V.stepHW, V.backMid], [V.stepHW, V.backSide], [V.hw, V.backSide]])}" fill="none" stroke="#c62828" stroke-width="3"/>`;
+  s += `<line x1="${X(0)}" y1="${Y(0)}" x2="${X(0)}" y2="${Y(V.backMid)}" stroke="#222" stroke-width="1"/>`;
+  s += T(X(-3.4), Y(2.75), '主表演區', { fs: 20, w: 700, c: '#1a3fa8' });
+  s += T(X(-3.4), Y(2.75) + 20, '1260 × 350 cm', { fs: 14, w: 700, c: '#1a3fa8' });
+  s += T(X(1.7), Y(4.85), '前方保留區', { fs: 11, c: '#8a5a00' });
+  {   // 舞台總深（左側）
     const DX = X(-9.6), BL = '#1f6fd1';
-    s += `<line x1="${X(-7.5)}" y1="${Y(0)}" x2="${DX - 10}" y2="${Y(0)}" stroke="#90a4ae" stroke-width="1" stroke-dasharray="4 3"/>`;
-    s += `<line x1="${X(-0.3)}" y1="${Y(5)}" x2="${DX - 10}" y2="${Y(5)}" stroke="#90a4ae" stroke-width="1" stroke-dasharray="4 3"/>`;
-    s += `<line x1="${DX}" y1="${Y(0) + 2}" x2="${DX}" y2="${Y(5) - 2}" stroke="${BL}" stroke-width="2.5" marker-start="url(#a${BL.substr(1)})" marker-end="url(#a${BL.substr(1)})"/>`;
-    s += `<text x="${DX - 9}" y="${Y(2.5)}" font-size="16" font-weight="700" fill="${BL}" text-anchor="middle" transform="rotate(-90 ${DX - 9} ${Y(2.5)})">舞台總深 約 5m</text>`;
+    s += `<line x1="${X(-V.hw)}" y1="${Y(0)}" x2="${DX - 10}" y2="${Y(0)}" stroke="#90a4ae" stroke-width="1" stroke-dasharray="4 3"/>`;
+    s += `<line x1="${X(-0.3)}" y1="${Y(V.apex)}" x2="${DX - 10}" y2="${Y(V.apex)}" stroke="#90a4ae" stroke-width="1" stroke-dasharray="4 3"/>`;
+    s += `<line x1="${DX}" y1="${Y(0) + 2}" x2="${DX}" y2="${Y(V.apex) - 2}" stroke="${BL}" stroke-width="2.5" marker-start="url(#a${BL.substr(1)})" marker-end="url(#a${BL.substr(1)})"/>`;
+    s += `<text x="${DX - 9}" y="${Y(V.apex / 2)}" font-size="16" font-weight="700" fill="${BL}" text-anchor="middle" transform="rotate(-90 ${DX - 9} ${Y(V.apex / 2)})">舞台總深 ${Math.round(V.apex * 100)}</text>`;
   }
   // backdrop + screen
   s += `<line x1="${X(-6.2)}" x2="${X(6.2)}" y1="${Y(0.05)}" y2="${Y(0.05)}" stroke="#d32f2f" stroke-width="7"/>`;
@@ -326,73 +322,80 @@ function buildPlan() {
     s += T(px, pz + 49, 'FL' + (si * 2 + 1) + '・FL' + (si * 2 + 2), { fs: 11, w: 700, c: '#7a5a00' });
   });
   // dimensions
-  dim(X(-7.5), Y(-1.3), X(7.5), Y(-1.3), '#1f6fd1', '~15m（含側台）', X(-4.5), Y(-1.3) - 8);
-  dim(X(-6), Y(-0.6), X(6), Y(-0.6), '#e53935', '~12m', X(-3.2), Y(-0.6) - 8);
-  dim(X(0), Y(5.05), X(0), Y(6.95), '#2e9e44', '~2m', X(0) + 8, Y(6.1), 'start');
+  dim(X(-V.hw), Y(-1.3), X(V.hw), Y(-1.3), '#1f6fd1', '舞台全寬 1500', X(-4.5), Y(-1.3) - 8);
+  dim(X(-6), Y(-0.6), X(6), Y(-0.6), '#e53935', '紅色布幕 約 1200', X(-3.2), Y(-0.6) - 8);
+  dim(X(0.3), Y(V.apex) + 3, X(0.3), Y(6.95), '#2e9e44', '162', X(0.3) + 8, Y(6.2), 'start');
 
-  // ---- 尺寸標註層（只畫標註，不改任何燈具座標；數值皆由上方 LAYOUT 常數算出） ----
+  // ---- 尺寸標註層（單位 cm）：主舞台尺寸沿用尺寸圖的色彩與數字；只畫標註，不改任何燈具座標 ----
   {
-    const GR = '#37474f', fm = v => { const r = Math.round(v * 100) / 100; return r.toFixed(Math.abs(r * 10 - Math.round(r * 10)) > 1e-9 ? 2 : 1); };
+    const GR = '#37474f', RED = '#e53935', YEL = '#b8960a', GRN = '#2e9e44', BLU = '#1f6fd1', ORG = '#ef6c00', PUR = '#7b1fa2';
+    const cm = v => String(Math.round(v * 100));
     const mk = c => `url(#a${c.substr(1)})`;
-    const hd = (x1, x2, y, c, label, o = {}) => {            // 水平尺寸線
-      s += `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${c}" stroke-width="${o.sw || 1.6}" marker-start="${mk(c)}" marker-end="${mk(c)}"/>`;
-      s += T((x1 + x2) / 2, y + (o.dy === undefined ? -5 : o.dy), label, { c, fs: o.fs || 11, w: 700 });
-    };
-    const vd = (x, y1, y2, c, label, o = {}) => {            // 垂直尺寸線（文字旋轉）
-      s += `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="${c}" stroke-width="${o.sw || 1.6}" marker-start="${mk(c)}" marker-end="${mk(c)}"/>`;
+    const ar = (x1, y1, x2, y2, c, sw) => s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${sw || 1.6}" marker-start="${mk(c)}" marker-end="${mk(c)}"/>`;
+    const hd = (x1, x2, y, c, label, o = {}) => { ar(x1, y, x2, y, c, o.sw); s += T((x1 + x2) / 2, y + (o.dy === undefined ? -5 : o.dy), label, { c, fs: o.fs || 11, w: 700 }); };
+    const vd = (x, y1, y2, c, label, o = {}) => {
+      ar(x, y1, x, y2, c, o.sw);
       const tx = x + (o.dx === undefined ? -6 : o.dx), ty = o.ty === undefined ? (y1 + y2) / 2 : o.ty;
       s += `<text x="${tx}" y="${ty}" font-size="${o.fs || 12}" font-weight="700" fill="${c}" text-anchor="middle" transform="rotate(-90 ${tx} ${ty})">${label}</text>`;
     };
     const ref = (x1, y1, x2, y2) => s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#90a4ae" stroke-width="1" stroke-dasharray="4 3"/>`;
+    const lab = (x, y, txt, c, fs) => s += T(x, y, txt, { c, fs: fs || 14, w: 700, a: 'start' });
 
-    // (1) 器材水平間距：沿主舞台一條鏈（單位 m）
-    const xs = [-7.5, -6, TRUSS_X[0], TRUSS_X[1], FLOOR_PAR_X[0], LOW_MOVER_X[0], FLOOR_PAR_X[1], FLOOR_PAR_X[2], LOW_MOVER_X[1], FLOOR_PAR_X[3], TRUSS_X[2], TRUSS_X[3], 6, 7.5]
+    // (1) 與尺寸圖相同的主舞台標註
+    ar(X(-6.9), Y(0) + 1, X(-6.9), Y(V.backSide) - 1, RED, 2);   lab(X(-6.9) + 6, Y(0.55) + 5, '100', RED);
+    ar(X(-2.4), Y(0) + 1, X(-2.4), Y(V.backMid) - 1, RED, 2);    lab(X(-2.4) + 6, Y(0.33) + 5, '65', RED);
+    const yc = [-V.perfHW, -V.stepHW, 0, V.stepHW, V.perfHW], YC = Y(1.75);
+    [-V.stepHW, V.stepHW].forEach(x => ref(X(x), Y(V.backSide), X(x), YC + 6));
+    for (let i = 0; i < 4; i++) hd(X(yc[i]), X(yc[i + 1]), YC, YEL, cm(yc[i + 1] - yc[i]), { fs: 13, sw: 1.8 });
+    hd(X(-V.hw), X(-V.perfHW), Y(3.5), GRN, '120', { fs: 12, sw: 1.8 });
+    hd(X(V.perfHW), X(V.hw), Y(3.5), GRN, '120', { fs: 12, sw: 1.8 });
+    hd(X(-V.perfHW), X(0), Y(4.0), GRN, '630', { fs: 14, sw: 1.8 });
+    hd(X(0), X(V.perfHW), Y(4.0), GRN, '630', { fs: 14, sw: 1.8 });
+    ar(X(0.3), Y(V.backSide) + 1, X(0.3), Y(V.perfFront) - 1, BLU, 2);  lab(X(0.3) + 8, Y(2.75) + 6, '350', BLU, 18);
+    ar(X(6.6), Y(V.backSide) + 1, X(6.6), Y(V.sideD) - 1, ORG, 2);      lab(X(6.6) + 6, Y(2.4), '315', ORG);
+    ar(X(0.3), Y(V.perfFront) + 1, X(0.3), Y(V.apex) - 1, PUR, 2);      lab(X(0.3) + 8, Y(4.95) + 5, '88', PUR);
+
+    // (2) 器材水平間距鏈（相對於主表演區左右邊界 ±630）
+    const xs = [-V.perfHW, TRUSS_X[0], TRUSS_X[1], FLOOR_PAR_X[0], LOW_MOVER_X[0], FLOOR_PAR_X[1], FLOOR_PAR_X[2], LOW_MOVER_X[1], FLOOR_PAR_X[3], TRUSS_X[2], TRUSS_X[3], V.perfHW]
       .sort((a, b) => a - b).filter((v, i, a) => i === 0 || v !== a[i - 1]);
-    const CY = Y(1.95);
+    const CY = Y(2.2);
     xs.forEach(x => ref(X(x), Y(TRUSS_Z) + 20, X(x), CY + 6));
-    for (let i = 0; i < xs.length - 1; i++) hd(X(xs[i]), X(xs[i + 1]), CY, GR, fm(xs[i + 1] - xs[i]), { sw: 1.3, fs: 10 });
-    s += T(X(0), CY + 15, '↑ 器材水平間距（m）', { fs: 10, c: GR, w: 700 });
+    for (let i = 0; i < xs.length - 1; i++) hd(X(xs[i]), X(xs[i + 1]), CY, GR, cm(xs[i + 1] - xs[i]), { sw: 1.3, fs: 10 });
+    s += T(X(-1.5), CY + 15, '↑ 器材水平間距', { fs: 10, c: GR, w: 700 });
 
-    // (2) 側台：寬 1.5、深 3.5、階梯 1.2（左右對稱）
-    [-7.5, 6].forEach(x => {
-      const L = X(x), R = L + 1.5 * S, mid = (L + R) / 2;
-      vd(L + 11, Y(0) + 2, Y(3.5) - 2, '#8d6e00', '深 3.5m', { dx: -6, ty: Y(1.3), fs: 11 });
-      s += T(L + 0.75 * S, Y(4.25) + 17, '1.5 × 1.2m', { fs: 10, c: '#1f4e8c', w: 700 });
-    });
-
-    // (3) 右側深度鏈（z 向，單位 m）
-    const RX = 1030, C1 = '#e53935', C2 = '#1f6fd1', C3 = '#2e9e44';
-    [0, 1.0, PERF.front, 5.0, 7.0, 12.2].forEach(z => ref(z === 5.0 ? X(6) + 4 : X(7.5) + 2, Y(z), RX + 8, Y(z)));
+    // (3) 右側深度鏈（z 向）
+    const RX = 1030, C1 = RED, C2 = BLU, C3 = GRN;
+    [0, V.backSide, V.perfFront, V.apex, 7.0, 12.2].forEach(z => ref(z === V.apex ? X(0.4) : X(V.hw) + 2, Y(z), RX + 8, Y(z)));
     const seg = (z1, z2, c, txt) => {
-      vd(RX, Y(z1) + 2, Y(z2) - 2, c, fm(z2 - z1) + 'm', { dx: -6, fs: 12 });
+      vd(RX, Y(z1) + 2, Y(z2) - 2, c, cm(z2 - z1), { dx: -6, fs: 12 });
       s += T(RX + 12, (Y(z1) + Y(z2)) / 2 + 4, txt, { a: 'start', fs: 13, c, w: 700 });
     };
-    seg(0, 1.0, C2, '後方燈具區（Truss 距後牆 ' + fm(TRUSS_Z) + 'm）');
-    seg(1.0, PERF.front, C1, '主表演區深');
-    seg(PERF.front, 5.0, C2, '弧形 +' + fm(5.0 - PERF.front) + 'm');
-    seg(5.0, 7.0, C3, '舞台至觀眾席');
+    seg(0, V.backSide, C1, '後方燈具區（Truss 距後牆 ' + cm(TRUSS_Z) + '）');
+    seg(V.backSide, V.perfFront, C2, '主表演區深');
+    seg(V.perfFront, V.apex, PUR, '弧形前緣');
+    seg(V.apex, 7.0, C3, '舞台至觀眾席');
     seg(7.0, 12.2, C3, '觀眾席深');
 
-    // (4) 觀眾席寬 14m、排距 0.95m、第 1 排距舞台 0.6m
-    hd(X(-7), X(7), Y(12.2) + 38, C3, '觀眾席寬 14m', { fs: 14 });
+    // (4) 觀眾席寬 1400、排距 95、第 1 排距舞台 60
+    hd(X(-7), X(7), Y(12.2) + 38, C3, '觀眾席寬 1400', { fs: 14 });
     ref(X(-7), Y(12.2), X(-7), Y(12.2) + 44); ref(X(7), Y(12.2), X(7), Y(12.2) + 44);
-    vd(X(-7) - 22, Y(7.6) + 2, Y(7.6 + 0.95) - 2, C3, '排距0.95m', { dx: -6, fs: 10 });
-    vd(X(7) + 22, Y(7.0) + 2, Y(7.6) - 2, C3, '0.6m', { dx: 14, fs: 10 });
+    vd(X(-7) - 22, Y(7.6) + 2, Y(7.6 + 0.95) - 2, C3, '排距95', { dx: -6, fs: 10 });
+    vd(X(7) + 22, Y(7.0) + 2, Y(7.6) - 2, C3, '60', { dx: 14, fs: 10 });
 
     // (5) 器材位置標註
     BOOM.forEach(b => {
-      s += T(X(b.x), Y(b.z) + 60, '距中線 ' + fm(Math.abs(b.x)) + 'm', { fs: 10, c: '#555' });
-      s += T(X(b.x), Y(b.z) + 73, '距後牆 ' + fm(b.z) + 'm', { fs: 10, c: '#555' });
+      s += T(X(b.x), Y(b.z) + 60, '距中線 ' + cm(Math.abs(b.x)), { fs: 10, c: '#555' });
+      s += T(X(b.x), Y(b.z) + 73, '距後牆 ' + cm(b.z), { fs: 10, c: '#555' });
     });
-    MONITORS.forEach(x => s += T(X(x), Y(MONITOR_Z) + 26, '距中線 ' + fm(Math.abs(x)) + 'm', { fs: 10, c: '#555' }));
-    FACE_STAND_X.forEach(sx => s += T(X(sx), Y(AUD_ROW3_Z) + 62, '距中線 ' + fm(Math.abs(sx)) + 'm', { fs: 10, c: '#555' }));
+    MONITORS.forEach(x => s += T(X(x) + 22, Y(MONITOR_Z) + 4, '距中線 ' + cm(Math.abs(x)), { fs: 10, c: '#555', a: 'start' }));
+    FACE_STAND_X.forEach(sx => s += T(X(sx), Y(AUD_ROW3_Z) + 62, '距中線 ' + cm(Math.abs(sx)), { fs: 10, c: '#555' }));
 
-    // (6) 高度表（立面資料，平面圖無法直接畫出）
+    // (6) 高度 / 尺寸表（立面資料，平面圖無法直接畫出）
     const HX = 1150, HY = 655;
     s += `<rect x="${HX - 15}" y="${HY}" width="210" height="152" rx="8" fill="#fafafa" stroke="#ccc"/>`;
-    s += T(HX, HY + 22, '高度 / 尺寸（m）', { a: 'start', fs: 14, w: 700 });
-    [['舞台台面高', fm(STAGE_H)], ['Truss 塔高', fm(TRUSS_H)], ['投影幕 寬×高', SCREEN.w + ' × ' + SCREEN.h], ['投影幕下緣離地', fm(SCREEN.bottom)], ['面光燈架高', fm(FACE_STAND_H)],
-       ['BOOM 左右間距', fm(BOOM[1].x - BOOM[0].x)], ['面光燈架左右間距', fm(FACE_STAND_X[1] - FACE_STAND_X[0])], ['監聽喇叭左右間距', fm(MONITORS[1] - MONITORS[0])]]
+    s += T(HX, HY + 22, '高度 / 尺寸（cm）', { a: 'start', fs: 14, w: 700 });
+    [['舞台台面高', cm(STAGE_H)], ['Truss 塔高', cm(TRUSS_H)], ['投影幕 寬×高', cm(SCREEN.w) + ' × ' + cm(SCREEN.h)], ['投影幕下緣離地', cm(SCREEN.bottom)], ['面光燈架高', cm(FACE_STAND_H)],
+      ['BOOM 左右間距', cm(BOOM[1].x - BOOM[0].x)], ['面光燈架左右間距', cm(FACE_STAND_X[1] - FACE_STAND_X[0])], ['監聽喇叭左右間距', cm(MONITORS[1] - MONITORS[0])]]
       .forEach((r, i) => { s += T(HX, HY + 42 + i * 15, r[0], { a: 'start', fs: 12, c: '#444' }) + T(HX + 180, HY + 42 + i * 15, String(r[1]), { a: 'end', fs: 12, c: '#111', w: 700 }); });
   }
 
@@ -407,7 +410,7 @@ function buildPlan() {
     [circ(LX + 10, LY + 127, '#ff7043'), '染色燈（塔中段）×4'],
     [circ(LX + 10, LY + 162, '#ec407a'), '染色燈（地面）×4'],
     [`<rect x="${LX + 7}" y="${LY + 186}" width="6" height="22" rx="2" fill="#26c6aa" stroke="#0b6b5a" stroke-width="1.3"/>`, '洗牆燈（塔身長條）×4'],
-    [`<rect x="${LX}" y="${LY + 222}" width="20" height="20" fill="#cfd8dc" stroke="#455a64" stroke-width="2"/>`, 'Truss 塔 ×4（3.5m）'],
+    [`<rect x="${LX}" y="${LY + 222}" width="20" height="20" fill="#cfd8dc" stroke="#455a64" stroke-width="2"/>`, 'Truss 塔 ×4（高 350）'],
     [`<polygon points="${LX - 4},${LY + 258} ${LX + 24},${LY + 258} ${LX + 20},${LY + 274} ${LX},${LY + 274}" fill="#424242"/>`, '監聽喇叭 ×2']
   ];
   lg.forEach((l, i) => { s += l[0] + T(LX + 34, LY + 27 + i * 35, l[1], { a: 'start', fs: 14 }); });
