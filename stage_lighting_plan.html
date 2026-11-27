@@ -147,11 +147,24 @@ const LOW_MOVER_X = [-1.8, 1.8];                                // under the scr
 const FLOOR_PAR_X = [-3.0, -0.6, 0.6, 3.0];                     // floor PARs, same row as floor movers, interleaved: P M P P M P
 const FLOOR_Z = 0.35, FLOOR_PAR_Z = FLOOR_Z;                  // floor PAR / mover row: midway between the screen (z 0.05) and the red back-zone line at centre (z 0.65)
 const BOOM = [{ x: -8.2, z: 3.0 }, { x: 8.2, z: 3.0 }];         // face-light booms: 1 each side, 1 light each
-const MONITORS = [(TRUSS_X[0] + TRUSS_X[1]) / 2, (TRUSS_X[2] + TRUSS_X[3]) / 2], MONITOR_Z = 4.55;   // downstage wedge monitors, x aligned midway between T1-T2 and T3-T4, at the front edge of the performance area
+const MONITORS = [(TRUSS_X[0] + TRUSS_X[1]) / 2, (TRUSS_X[2] + TRUSS_X[3]) / 2];   // downstage wedge monitors: x midway between T1-T2 and T3-T4, set along the stage-front arc (see monPose)
 const frontZ = x => 4.5 + 0.5 * Math.sqrt(Math.max(0, 1 - (x / 6) * (x / 6)));   // curved stage front (5m centre, 4.5m at the sides)
 // Main performance area: straight rectangle 12m x 3.5m, just in front of the back fixture row (z 0.8)
 const PERF = { back: 1.0, front: 4.5 };
-const monYaw = x => Math.atan2(-x, -((PERF.back + PERF.front) / 2 - MONITOR_Z));   // yaw so each wedge faces the stage centre (rotation of its -z face direction)
+// Stage-front arc from the venue drawing: semi-ellipse centred at z=4.15, half-width 6.55, apex 5.38
+const STAGE_ARC = { cz: 4.15, rx: 6.55, ry: 1.23 };
+const arcZ = x => STAGE_ARC.cz + STAGE_ARC.ry * Math.sqrt(Math.max(0, 1 - (x / STAGE_ARC.rx) ** 2));
+// Monitor pose: centre x stays on the given x; the wedge's back edge is tangent to the arc (just inside it) and its face points inward
+function monPose(x) {
+  const half = 0.18 + 0.03;                       // half wedge depth + small gap to the edge
+  let xe = x, nx = 0, nz = 1;
+  for (let i = 0; i < 5; i++) {
+    const ze = arcZ(xe), gx = xe / STAGE_ARC.rx ** 2, gz = (ze - STAGE_ARC.cz) / STAGE_ARC.ry ** 2, L = Math.hypot(gx, gz);
+    nx = gx / L; nz = gz / L;                     // outward normal of the arc at xe
+    xe = x + nx * half;
+  }
+  return { x, z: arcZ(xe) - nz * half, yaw: Math.atan2(-nx, nz) };   // yaw rotates the wedge's -z face onto -normal
+}
 
 const TN = ['T1（左外）', 'T2（左內）', 'T3（右內）', 'T4（右外）'];
 const fixtures = [];
@@ -291,9 +304,9 @@ function buildPlan() {
     s += circ(X(f.x), Y(f.z), '#ec407a');
     s += T(X(f.x) + (Math.abs(f.x) > 2.5 ? (f.x < 0 ? 15 : -15) : 0), Y(f.z) + 27, f.id, { fs: 10, w: 700, c: '#a33a12' });   // 靠紅線轉折處的標籤往內挪，避免壓線
   });
-  // monitors
+  // monitors: sit along the stage-front arc, back edge tangent to it; wide edge (speaker face) points into the stage
   MONITORS.forEach(x => {
-    const px = X(x), pz = Y(MONITOR_Z), th = monYaw(x), ux = Math.sin(th), uz = -Math.cos(th);
+    const mp = monPose(x), px = X(mp.x), pz = Y(mp.z), th = mp.yaw, ux = Math.sin(th), uz = -Math.cos(th);
     s += `<g transform="rotate(${th * 180 / Math.PI} ${px} ${pz})"><polygon points="${px - 16},${pz - 8} ${px + 16},${pz - 8} ${px + 11},${pz + 9} ${px - 11},${pz + 9}" fill="#424242" stroke="#111" stroke-width="1.3"/></g>`;
     s += `<line x1="${px + ux * 24}" y1="${pz + uz * 24}" x2="${px + ux * 58}" y2="${pz + uz * 58}" stroke="#555" stroke-width="1.8" marker-end="url(#a555555)"/>`;   // 朝向舞台中心
     s += `<text x="${px}" y="${pz + 34}" font-size="12" font-weight="700" fill="#222" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">監聽喇叭</text>`;
@@ -388,7 +401,7 @@ function buildPlan() {
       s += T(X(b.x), Y(b.z) + 60, '距中線 ' + cm(Math.abs(b.x)), { fs: 10, c: '#555' });
       s += T(X(b.x), Y(b.z) + 73, '距後牆 ' + cm(b.z), { fs: 10, c: '#555' });
     });
-    MONITORS.forEach(x => s += `<text x="${X(x)}" y="${Y(MONITOR_Z) + 47}" font-size="10" font-weight="400" fill="#555" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">距中線 ${cm(Math.abs(x))}</text>`);
+    MONITORS.forEach(x => s += `<text x="${X(x)}" y="${Y(monPose(x).z) + 47}" font-size="10" font-weight="400" fill="#555" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">距中線 ${cm(Math.abs(x))}</text>`);
     FACE_STAND_X.forEach(sx => s += T(X(sx), Y(AUD_ROW3_Z) + 62, '距中線 ' + cm(Math.abs(sx)), { fs: 10, c: '#555' }));
 
     // (6) 高度 / 尺寸表（立面資料，平面圖無法直接畫出）
@@ -600,8 +613,8 @@ BOOM.forEach(b => {
   [STAGE_H + 2.0].forEach(y => line([b.x, y, b.z], [b.x + (b.x < 0 ? 0.35 : -0.35), y, b.z], '#a0a0a0', 1.8));
 });
 // ---- Wedge monitors ----
-MONITORS.forEach(x => prismYaw(x, MONITOR_Z, monYaw(x), 0.32,
-  [[MONITOR_Z - 0.18, STAGE_H], [MONITOR_Z + 0.18, STAGE_H], [MONITOR_Z + 0.18, STAGE_H + 0.36], [MONITOR_Z - 0.18, STAGE_H + 0.12]], '#3a3a3a'));
+MONITORS.forEach(x => { const p = monPose(x); prismYaw(p.x, p.z, p.yaw, 0.32,
+  [[p.z - 0.18, STAGE_H], [p.z + 0.18, STAGE_H], [p.z + 0.18, STAGE_H + 0.36], [p.z - 0.18, STAGE_H + 0.12]], '#3a3a3a'); });
 // ---- Audience-row-3 face-light stands (tripod + T-bar) ----
 FACE_STAND_X.forEach(x => {
   const z = AUD_ROW3_Z, y0 = AUD_ROW3_Y, top = [x, y0 + FACE_STAND_H, z], hub = [x, y0 + 1.2, z];
