@@ -338,7 +338,6 @@ function buildPlan() {
   // dimensions
   dim(X(-V.hw), Y(-1.3), X(V.hw), Y(-1.3), '#1f6fd1', '舞台全寬 1500', X(-4.5), Y(-1.3) - 8);
   dim(X(-6), Y(-0.6), X(6), Y(-0.6), '#e53935', '紅色布幕 約 1200', X(-3.2), Y(-0.6) - 8);
-  dim(X(0.3), Y(V.apex) + 3, X(0.3), Y(6.95), '#2e9e44', '162', X(0.3) + 8, Y(6.2), 'start');
 
   // ---- 尺寸標註層（單位 cm）：主舞台尺寸沿用尺寸圖的色彩與數字；只畫標註，不改任何燈具座標 ----
   {
@@ -379,7 +378,7 @@ function buildPlan() {
 
     // (3) 右側深度鏈（z 向）
     const RX = 1030, C1 = RED, C2 = BLU, C3 = GRN;
-    [0, V.backSide, V.perfFront, V.apex, 7.0, 12.2].forEach(z => ref(z === V.apex ? X(0.4) : X(V.hw) + 2, Y(z), RX + 8, Y(z)));
+    [0, V.backSide, V.perfFront, V.apex].forEach(z => ref(z === V.apex ? X(0.4) : X(V.hw) + 2, Y(z), RX + 8, Y(z)));
     const seg = (z1, z2, c, txt) => {
       vd(RX, Y(z1) + 2, Y(z2) - 2, c, cm(z2 - z1), { dx: -6, fs: 12 });
       s += T(RX + 12, (Y(z1) + Y(z2)) / 2 + 4, txt, { a: 'start', fs: 13, c, w: 700 });
@@ -387,14 +386,6 @@ function buildPlan() {
     seg(0, V.backSide, C1, '後方燈具區（Truss 距後牆 ' + cm(TRUSS_Z) + '）');
     seg(V.backSide, V.perfFront, C2, '主表演區深');
     seg(V.perfFront, V.apex, PUR, '弧形前緣');
-    seg(V.apex, 7.0, C3, '舞台至觀眾席');
-    seg(7.0, 12.2, C3, '觀眾席深');
-
-    // (4) 觀眾席寬 1400、排距 95、第 1 排距舞台 60
-    hd(X(-7), X(7), Y(12.2) + 38, C3, '觀眾席寬 1400', { fs: 14 });
-    ref(X(-7), Y(12.2), X(-7), Y(12.2) + 44); ref(X(7), Y(12.2), X(7), Y(12.2) + 44);
-    vd(X(-7) - 22, Y(7.6) + 2, Y(7.6 + 0.95) - 2, C3, '排距95', { dx: -6, fs: 10 });
-    vd(X(7) + 22, Y(7.0) + 2, Y(7.6) - 2, C3, '60', { dx: 14, fs: 10 });
 
     // (5) 器材位置標註
     BOOM.forEach(b => {
@@ -402,14 +393,13 @@ function buildPlan() {
       s += T(X(b.x), Y(b.z) + 73, '距後牆 ' + cm(b.z), { fs: 10, c: '#555' });
     });
     MONITORS.forEach(x => s += `<text x="${X(x)}" y="${Y(monPose(x).z) + 47}" font-size="10" font-weight="400" fill="#555" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">距中線 ${cm(Math.abs(x))}</text>`);
-    FACE_STAND_X.forEach(sx => s += T(X(sx), Y(AUD_ROW3_Z) + 62, '距中線 ' + cm(Math.abs(sx)), { fs: 10, c: '#555' }));
 
     // (6) 高度 / 尺寸表（立面資料，平面圖無法直接畫出）
     const HX = 1150, HY = 655;
-    s += `<rect x="${HX - 15}" y="${HY}" width="210" height="152" rx="8" fill="#fafafa" stroke="#ccc"/>`;
+    s += `<rect x="${HX - 15}" y="${HY}" width="210" height="137" rx="8" fill="#fafafa" stroke="#ccc"/>`;
     s += T(HX, HY + 22, '高度 / 尺寸（cm）', { a: 'start', fs: 14, w: 700 });
     [['舞台台面高', cm(STAGE_H)], ['Truss 塔高', cm(TRUSS_H)], ['投影幕 寬×高', cm(SCREEN.w) + ' × ' + cm(SCREEN.h)], ['投影幕下緣離地', cm(SCREEN.bottom)], ['面光燈架高', cm(FACE_STAND_H)],
-      ['BOOM 左右間距', cm(BOOM[1].x - BOOM[0].x)], ['面光燈架左右間距', cm(FACE_STAND_X[1] - FACE_STAND_X[0])], ['監聽喇叭左右間距', cm(MONITORS[1] - MONITORS[0])]]
+      ['BOOM 左右間距', cm(BOOM[1].x - BOOM[0].x)], ['監聽喇叭左右間距', cm(MONITORS[1] - MONITORS[0])]]
       .forEach((r, i) => { s += T(HX, HY + 42 + i * 15, r[0], { a: 'start', fs: 12, c: '#444' }) + T(HX + 180, HY + 42 + i * 15, String(r[1]), { a: 'end', fs: 12, c: '#111', w: 700 }); });
   }
 
