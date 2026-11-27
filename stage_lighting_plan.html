@@ -121,10 +121,11 @@
       <div class="hint">
         滑鼠拖曳：旋轉｜滾輪：縮放｜Shift + 拖曳：平移<br><br>
         3D 直接由平面圖座標產生：<br>
-        ・舞台主區 12m 寬、中央深 5m（兩側 4m），台前圓弧；左右側台 1.5m × 3.5m，總寬約 15m，台高 0.8m<br>
+        ・舞台依場地尺寸圖：全寬 15m、兩側深 4.15m、台前弧形中央深 5.38m，台高 0.8m<br>
+        ・藍框＝主表演區 12.6m × 3.5m；紅線＝後方燈具區界線<br>
         ・Truss ×4 在台後、投影幕兩側，高 3.5m<br>
         ・投影幕 6m × 3.4m，在紅色布幕中央<br>
-        ・台前左右各一顆監聽喇叭
+        ・台前左右各一顆監聽喇叭（沿台前弧線）
       </div>
     </div>
   </div>
@@ -148,12 +149,14 @@ const FLOOR_PAR_X = [-3.0, -0.6, 0.6, 3.0];                     // floor PARs, s
 const FLOOR_Z = 0.35, FLOOR_PAR_Z = FLOOR_Z;                  // floor PAR / mover row: midway between the screen (z 0.05) and the red back-zone line at centre (z 0.65)
 const BOOM = [{ x: -8.2, z: 3.0 }, { x: 8.2, z: 3.0 }];         // face-light booms: 1 each side, 1 light each
 const MONITORS = [(TRUSS_X[0] + TRUSS_X[1]) / 2, (TRUSS_X[2] + TRUSS_X[3]) / 2];   // downstage wedge monitors: x midway between T1-T2 and T3-T4, set along the stage-front arc (see monPose)
-const frontZ = x => 4.5 + 0.5 * Math.sqrt(Math.max(0, 1 - (x / 6) * (x / 6)));   // curved stage front (5m centre, 4.5m at the sides)
+const frontZ = x => Math.abs(x) <= STAGE_ARC.rx ? arcZ(x) : STAGE_ARC.cz;   // stage front edge (venue drawing): 415 at the sides, arc to 538 at centre
 // Main performance area: straight rectangle 12m x 3.5m, just in front of the back fixture row (z 0.8)
 const PERF = { back: 1.0, front: 4.5 };
 // Stage-front arc from the venue drawing: semi-ellipse centred at z=4.15, half-width 6.55, apex 5.38
 const STAGE_ARC = { cz: 4.15, rx: 6.55, ry: 1.23 };
 const arcZ = x => STAGE_ARC.cz + STAGE_ARC.ry * Math.sqrt(Math.max(0, 1 - (x / STAGE_ARC.rx) ** 2));
+const STAGE_HW = 7.5, PERF_HW = 6.3;                               // stage half-width (1500) and performance-box half-width (1260)
+const BACK_LINE = { side: 1.0, mid: 0.65, stepHW: 3.05 };          // red back-zone line: 100 at the sides, 65 across the centre 610
 // Monitor pose: centre x stays on the given x; the wedge's back edge is tangent to the arc (just inside it) and its face points inward
 function monPose(x) {
   const half = 0.18 + 0.03;                       // half wedge depth + small gap to the edge
@@ -254,7 +257,8 @@ function buildPlan() {
   // ---- 舞台外形：依「主舞台俯視尺寸圖」（單位 cm）重畫；z 為距舞台後緣的距離 ----
   // 全寬 1500；紅線＝後方燈具區界線（兩側 100、中央 305×2 段為 65）；藍框＝主表演區 1260×350；
   // 兩側深 415（100+315）；中央弧形前緣再突出到 538（350+88）。燈具座標不變（藍框 100~450 即原 PERF 範圍）。
-  const V = { hw: 7.5, perfHW: 6.3, backSide: 1.0, backMid: 0.65, stepHW: 3.05, sideD: 4.15, perfFront: 4.5, apex: 5.38, arcHW: 6.55 };
+  const V = { hw: STAGE_HW, perfHW: PERF_HW, backSide: BACK_LINE.side, backMid: BACK_LINE.mid, stepHW: BACK_LINE.stepHW,
+              sideD: STAGE_ARC.cz, perfFront: PERF.front, apex: STAGE_ARC.cz + STAGE_ARC.ry, arcHW: STAGE_ARC.rx };   // shared with the 3D view
   const P = pts => pts.map(p => `${X(p[0])},${Y(p[1])}`).join(' ');
   s += `<path d="M ${X(-V.hw)} ${Y(0)} L ${X(V.hw)} ${Y(0)} L ${X(V.hw)} ${Y(V.sideD)} L ${X(V.arcHW)} ${Y(V.sideD)} A ${V.arcHW * S} ${(V.apex - V.sideD) * S} 0 0 1 ${X(-V.arcHW)} ${Y(V.sideD)} L ${X(-V.hw)} ${Y(V.sideD)} Z" fill="#f8d36a" stroke="#222" stroke-width="2.5"/>`;
   const perfTop = [[-V.perfHW, V.backSide], [-V.stepHW, V.backSide], [-V.stepHW, V.backMid], [V.stepHW, V.backMid], [V.stepHW, V.backSide], [V.perfHW, V.backSide]];
@@ -533,40 +537,29 @@ box(0, 4, -0.7, 24, 8, 0.2, '#1e1e1e');
 for (let x = -12; x <= 12; x += 2) line([x, 0.001, -0.5], [x, 0.001, 15], '#303030', 0.6);
 for (let z = 0; z <= 15; z += 2) line([-12, 0.001, z], [12, 0.001, z], '#303030', 0.6);
 
-// ---- Stage: main area with curved front + side wings + stairs ----
+// ---- Stage (venue drawing): 1500 wide, curved front ----
 LAYER = 1;
-const mainPoly = [[-6, 0], [6, 0], [6, 3.5], [6, 4.5]];
-for (let k = 1; k < 24; k++) { const x = 6 - k * 0.5; mainPoly.push([x, frontZ(x)]); }
-mainPoly.push([-6, 4.5], [-6, 3.5]);
-extrude(mainPoly, 0, STAGE_H, '#7d6a44', '#9a8456',
-  (p, q) => Math.abs(p[0]) === 6 && Math.abs(q[0]) === 6 && Math.max(p[1], q[1]) <= 3.5);
-[-6.75, 6.75].forEach(x => {
-  extrude([[x - 0.75, 0], [x + 0.75, 0], [x + 0.75, 3.5], [x - 0.75, 3.5]], 0, STAGE_H, '#716040', '#8c784e',
-    (p, q) => Math.abs(p[0]) === 6 && Math.abs(q[0]) === 6);
-  for (let i = 0; i < 3; i++) {
-    const h = STAGE_H * (3 - i) / 4;
-    box(x, h / 2, 3.5 + 0.2 + i * 0.4, 1.4, h, 0.4, '#6e6556');
-  }
-});
+// Stage outline from the venue drawing: 1500 wide, 415 deep at the sides, semi-elliptical front arc to 538 at centre
+const stagePoly = [[-STAGE_HW, 0], [STAGE_HW, 0], [STAGE_HW, STAGE_ARC.cz], [STAGE_ARC.rx, STAGE_ARC.cz]];
+const ARC_N = 40, arcPts = [];
+for (let k = 1; k < ARC_N; k++) { const x = STAGE_ARC.rx - k * (2 * STAGE_ARC.rx / ARC_N); arcPts.push([x, arcZ(x)]); }   // right -> left
+stagePoly.push(...arcPts, [-STAGE_ARC.rx, STAGE_ARC.cz], [-STAGE_HW, STAGE_ARC.cz]);
+extrude(stagePoly, 0, STAGE_H, '#7d6a44', '#9a8456');
 // Stage edge outline + floor planks
 LAYER = 1.2;
-const outline = [[-7.5, 0], [-7.5, 3.5], [-6, 3.5], ...mainPoly.slice(3, mainPoly.length - 1).reverse(), [6, 3.5], [7.5, 3.5], [7.5, 0]];
+const outline = [[-STAGE_HW, 0], [-STAGE_HW, STAGE_ARC.cz], [-STAGE_ARC.rx, STAGE_ARC.cz], ...arcPts.slice().reverse(), [STAGE_ARC.rx, STAGE_ARC.cz], [STAGE_HW, STAGE_ARC.cz], [STAGE_HW, 0]];
 outline.forEach((p, i) => { if (i < outline.length - 1) { const q = outline[i + 1]; line([p[0], STAGE_H + 0.005, p[1]], [q[0], STAGE_H + 0.005, q[1]], '#f6c94e', 1.6); } });
-for (let z = 0.5; z < 5; z += 0.5) {
-  const hw = z <= 4.5 ? 6 : 6 * Math.sqrt(Math.max(0, 1 - ((z - 4.5) / 0.5) * ((z - 4.5) / 0.5)));
+for (let z = 0.5; z < STAGE_ARC.cz + STAGE_ARC.ry; z += 0.5) {
+  const hw = z <= STAGE_ARC.cz ? STAGE_HW : STAGE_ARC.rx * Math.sqrt(Math.max(0, 1 - ((z - STAGE_ARC.cz) / STAGE_ARC.ry) ** 2));
   line([-hw, STAGE_H + 0.003, z], [hw, STAGE_H + 0.003, z], 'rgba(0,0,0,0.18)', 0.6);
 }
-// Main performance area outline (red dashed, same shape as plan view)
+// Main performance area (blue box 1260 × 350) + red back-zone line (100 / 65), same as the plan view
 LAYER = 1.25;
 {
-  const ring = [[-6, PERF.back], [6, PERF.back], [6, PERF.front], [-6, PERF.front], [-6, PERF.back]];
-  for (let i = 0; i < ring.length - 1; i++) {
-    const p = ring[i], q = ring[i + 1], L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.round(L / 0.3));
-    for (let j = 0; j < n; j += 2) {
-      const a = j / n, b = Math.min(1, (j + 1) / n);
-      line([p[0] + (q[0] - p[0]) * a, STAGE_H + 0.008, p[1] + (q[1] - p[1]) * a], [p[0] + (q[0] - p[0]) * b, STAGE_H + 0.008, p[1] + (q[1] - p[1]) * b], '#ff3b30', 2.2);
-    }
-  }
+  const Yt = STAGE_H + 0.008, seg = (pts, col, w) => pts.forEach((p, i) => { if (i < pts.length - 1) line([p[0], Yt, p[1]], [pts[i + 1][0], Yt, pts[i + 1][1]], col, w); });
+  seg([[-PERF_HW, BACK_LINE.side], [-PERF_HW, PERF.front], [PERF_HW, PERF.front], [PERF_HW, BACK_LINE.side]], '#3a6bff', 2.4);
+  seg([[-STAGE_HW, BACK_LINE.side], [-BACK_LINE.stepHW, BACK_LINE.side], [-BACK_LINE.stepHW, BACK_LINE.mid], [BACK_LINE.stepHW, BACK_LINE.mid],
+       [BACK_LINE.stepHW, BACK_LINE.side], [STAGE_HW, BACK_LINE.side]], '#ff3b30', 2.4);
 }
 
 // ---- Backdrop + projection screen ----
@@ -635,8 +628,7 @@ fixtures.forEach(f => {
 
 // ---------------- Beams ----------------
 function onStage(x, z) {
-  if (Math.abs(x) <= 6 && z >= 0 && z <= frontZ(x)) return true;
-  return Math.abs(x) <= 7.5 && z >= 0 && z <= 3.5;
+  return Math.abs(x) <= STAGE_HW && z >= 0 && z <= frontZ(x);
 }
 function hit(P, d, L) {
   let best = L;
@@ -877,7 +869,7 @@ function render(time) {
   });
   g.restore();
   g.fillStyle = '#888'; g.font = '12px sans-serif';
-  g.fillText('舞台 12m × 5m（台前圓弧）＋側台，總寬 ~15m ｜ Truss ×4 高 3.5m ｜ 投影幕 6m × 3.4m ｜ 面光 BOOM 在舞台左右', 14, H - 14);
+  g.fillText('舞台 15m × 5.38m（台前弧形，依場地尺寸圖）｜ Truss ×4 高 3.5m ｜ 投影幕 6m × 3.4m ｜ 面光 BOOM 在舞台左右', 14, H - 14);
 }
 
 // interaction
